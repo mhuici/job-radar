@@ -1,6 +1,13 @@
 import type { Job } from "./types.ts";
 
-export type SourceConfig = { ats: "greenhouse" | "ashby" | "lever"; token: string } | { ats: "remoteok"; tag: string };
+export type SourceConfig =
+  | { ats: "greenhouse" | "ashby" | "lever" | "workable"; token: string }
+  | { ats: "remoteok"; tag: string }
+  | { ats: "getonbrd" | "himalayas" | "remotive"; query: string };
+
+// Workable, Get on Board, Himalayas and Remotive endpoints and field names follow
+// Fabrizio9898/job-radar (MIT, https://github.com/Fabrizio9898/job-radar).
+const COUNTRY = "Argentina";
 
 const MAX_TEXT = 6000; // enough for the model to judge location and hiring rules
 
@@ -95,6 +102,74 @@ export function fromRemoteOk(data: any[]): Job[] {
   }));
 }
 
+export function fromWorkable(account: string, data: any): Job[] {
+  return (data?.jobs ?? []).map((j: any) => {
+    const places = [j.city, j.country, ...(j.locations ?? []).flatMap((l: any) => [l.city, l.country]), j.telecommuting ? "Remote" : null];
+    return {
+      id: `workable:${account}:${j.shortcode ?? j.id}`,
+      source: `workable:${account}`,
+      company: data.name ?? account,
+      title: j.title,
+      url: j.url ?? j.shortlink,
+      location: [...new Set(places.filter(Boolean))].join(" | "),
+      text: htmlToText(j.description ?? ""),
+      postedAt: j.published_on ?? j.created_at ?? null,
+      salaryMonthlyUsd: null,
+    };
+  });
+}
+
+const fromEpoch = (s: number | undefined) => (s ? new Date(s * 1000).toISOString() : null);
+
+// Get on Board covers LATAM; keep fully remote roles and roles in COUNTRY.
+export function fromGetOnBoard(data: any): Job[] {
+  return (data?.data ?? []).flatMap((j: any) => {
+    const a = j.attributes ?? {};
+    const countries: string[] = a.countries ?? [];
+    const inCountry = countries.some((c) => c.toLowerCase() === COUNTRY.toLowerCase());
+    if (!inCountry && a.remote_modality !== "fully_remote") return [];
+    return [{
+      id: `getonbrd:${j.id}`,
+      source: "getonbrd",
+      company: a.company?.data?.attributes?.name ?? "",
+      title: a.title,
+      url: j.links?.public_url ?? "",
+      location: [inCountry ? COUNTRY : "Latin America", a.remote_modality === "fully_remote" ? "Remote" : ""].filter(Boolean).join(" | "),
+      text: htmlToText(`${a.description ?? ""} ${a.functions ?? ""}`),
+      postedAt: fromEpoch(a.published_at),
+      salaryMonthlyUsd: null,
+    }];
+  });
+}
+
+export function fromHimalayas(data: any): Job[] {
+  return (data?.jobs ?? []).map((j: any) => ({
+    id: `himalayas:${j.guid ?? j.applicationLink}`,
+    source: "himalayas",
+    company: j.companyName ?? "",
+    title: j.title,
+    url: j.applicationLink ?? j.guid ?? "",
+    location: (j.locationRestrictions ?? []).length ? j.locationRestrictions.join(" | ") : "Worldwide",
+    text: htmlToText(j.description ?? ""),
+    postedAt: fromEpoch(j.pubDate),
+    salaryMonthlyUsd: null,
+  }));
+}
+
+export function fromRemotive(data: any): Job[] {
+  return (data?.jobs ?? []).map((j: any) => ({
+    id: `remotive:${j.id}`,
+    source: "remotive",
+    company: (j.company_name ?? "").trim(),
+    title: j.title,
+    url: j.url,
+    location: j.candidate_required_location ?? "",
+    text: htmlToText(j.description ?? ""),
+    postedAt: j.publication_date ?? null,
+    salaryMonthlyUsd: null,
+  }));
+}
+
 export async function fetchSource(s: SourceConfig): Promise<Job[]> {
   switch (s.ats) {
     case "greenhouse":
@@ -105,6 +180,14 @@ export async function fetchSource(s: SourceConfig): Promise<Job[]> {
       return fromLever(s.token, await getJson(`https://api.lever.co/v0/postings/${encodeURIComponent(s.token)}?mode=json`));
     case "remoteok":
       return fromRemoteOk(await getJson(`https://remoteok.com/api?tag=${encodeURIComponent(s.tag)}`));
+    case "workable":
+      return fromWorkable(s.token, await getJson(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(s.token)}?details=true`));
+    case "getonbrd":
+      return fromGetOnBoard(await getJson(`https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(s.query)}&per_page=50&expand=${encodeURIComponent('["company"]')}`));
+    case "himalayas":
+      return fromHimalayas(await getJson(`https://himalayas.app/jobs/api/search?q=${encodeURIComponent(s.query)}&country=${encodeURIComponent(COUNTRY)}`));
+    case "remotive":
+      return fromRemotive(await getJson(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(s.query)}`));
   }
 }
 
