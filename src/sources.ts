@@ -142,14 +142,21 @@ export function fromGetOnBoard(data: any): Job[] {
   });
 }
 
+// A place counts when it is the country itself or a region that contains it (e.g. "LATAM", "Latin America").
+const REGIONS = ["latam", "latin america", "latinoamerica", "latinoamérica", "south america", "americas", "worldwide", "anywhere"];
+const openToCountry = (place: string) => {
+  const p = place.toLowerCase().trim();
+  return p === COUNTRY.toLowerCase() || REGIONS.some((r) => p === r || p.includes(r));
+};
+
 // Himalayas ranks by the country parameter but still returns roles restricted elsewhere
-// (e.g. "United States" or "Netherlands" only), so keep only worldwide roles and those that list the country.
+// (e.g. "United States" or "Netherlands" only), so keep only worldwide roles and those that list the country or a region that contains it.
 export function fromHimalayas(data: any): Job[] {
   return (data?.jobs ?? []).flatMap((j: any) => {
     const places: string[] = (j.locationRestrictions ?? [])
       .map((r: any) => (typeof r === "string" ? r : r?.name ?? r?.country ?? ""))
       .filter(Boolean);
-    if (places.length && !places.some((p) => p.toLowerCase() === COUNTRY.toLowerCase())) return [];
+    if (places.length && !places.some(openToCountry)) return [];
     return [{
       id: `himalayas:${j.guid ?? j.applicationLink}`,
       source: "himalayas",
