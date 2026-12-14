@@ -142,18 +142,26 @@ export function fromGetOnBoard(data: any): Job[] {
   });
 }
 
+// Himalayas ranks by the country parameter but still returns roles restricted elsewhere
+// (e.g. "United States" or "Netherlands" only), so keep only worldwide roles and those that list the country.
 export function fromHimalayas(data: any): Job[] {
-  return (data?.jobs ?? []).map((j: any) => ({
-    id: `himalayas:${j.guid ?? j.applicationLink}`,
-    source: "himalayas",
-    company: j.companyName ?? "",
-    title: j.title,
-    url: j.applicationLink ?? j.guid ?? "",
-    location: (j.locationRestrictions ?? []).length ? j.locationRestrictions.join(" | ") : "Worldwide",
-    text: htmlToText(j.description ?? ""),
-    postedAt: fromEpoch(j.pubDate),
-    salaryMonthlyUsd: null,
-  }));
+  return (data?.jobs ?? []).flatMap((j: any) => {
+    const places: string[] = (j.locationRestrictions ?? [])
+      .map((r: any) => (typeof r === "string" ? r : r?.name ?? r?.country ?? ""))
+      .filter(Boolean);
+    if (places.length && !places.some((p) => p.toLowerCase() === COUNTRY.toLowerCase())) return [];
+    return [{
+      id: `himalayas:${j.guid ?? j.applicationLink}`,
+      source: "himalayas",
+      company: j.companyName ?? "",
+      title: j.title,
+      url: j.applicationLink ?? j.guid ?? "",
+      location: places.length ? places.join(" | ") : "Worldwide",
+      text: htmlToText(j.description ?? ""),
+      postedAt: fromEpoch(j.pubDate),
+      salaryMonthlyUsd: null,
+    }];
+  });
 }
 
 export function fromRemotive(data: any): Job[] {

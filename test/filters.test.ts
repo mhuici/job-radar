@@ -66,8 +66,13 @@ test("normalizes Workable, Get on Board, Himalayas and Remotive payloads", () =>
   assert.equal(gob[0].company, "Acme");
   assert.equal(gob[0].postedAt, "2025-12-01T00:00:00.000Z");
 
-  const [h] = fromHimalayas({ jobs: [{ guid: "https://h/1", title: "Engineer", companyName: "Acme", locationRestrictions: [], pubDate: 0 }] });
-  assert.equal(h.location, "Worldwide");
+  const hs = fromHimalayas({ jobs: [
+    { guid: "https://h/1", title: "Engineer", companyName: "Acme", locationRestrictions: [], pubDate: 0 },
+    { guid: "https://h/2", title: "Engineer", companyName: "Acme", locationRestrictions: ["Brazil", "Argentina"] },
+    { guid: "https://h/3", title: "Engineer", companyName: "Acme", locationRestrictions: ["United States"] },
+    { guid: "https://h/4", title: "Engineer", companyName: "Acme", locationRestrictions: [{ name: "Netherlands" }] },
+  ] });
+  assert.deepEqual(hs.map((h) => h.location), ["Worldwide", "Brazil | Argentina"], "drops roles restricted to other countries");
 
   const [r] = fromRemotive({ jobs: [{ id: 9, title: "Engineer", company_name: " Acme ", url: "https://r", candidate_required_location: "LATAM", publication_date: "2026-12-01T00:00:00" }] });
   assert.equal(r.company, "Acme");
