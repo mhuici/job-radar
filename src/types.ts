@@ -1,6 +1,6 @@
 export type Job = {
   id: string; // "<source>:<native id>", stable across runs
-  source: string; // greenhouse:<token> | ashby:<org> | lever:<company> | remoteok
+  source: string; // greenhouse:<token> | ashby:<org> | lever:<company> | workable:<account> | remoteok | getonbrd | himalayas | remotive
   company: string;
   title: string;
   url: string;

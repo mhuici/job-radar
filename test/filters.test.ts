@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { prefilter } from "../src/filters.ts";
-import { fromAshby, fromGreenhouse, fromLever, htmlToText } from "../src/sources.ts";
+import { fromAshby, fromGetOnBoard, fromGreenhouse, fromHimalayas, fromLever, fromRemotive, fromWorkable, htmlToText } from "../src/sources.ts";
 import type { Job, ProfileRules } from "../src/types.ts";
 
 const rules: ProfileRules = {
@@ -51,6 +51,27 @@ test("normalizes Ashby, Greenhouse and Lever payloads", () => {
 
   const [l] = fromLever("blue", [{ id: "z", text: "Engineer", hostedUrl: "https://l", categories: { location: "LATAM" }, createdAt: 0, salaryRange: { min: 30, max: 40, interval: "per-hour-wage", currency: "USD" } }]);
   assert.deepEqual(l.salaryMonthlyUsd, { min: 5190, max: 6920 });
+});
+
+test("normalizes Workable, Get on Board, Himalayas and Remotive payloads", () => {
+  const [w] = fromWorkable("azumo", { name: "Azumo", jobs: [{ shortcode: "AB1", title: "AI Engineer", url: "https://w", country: "Argentina", city: null, telecommuting: true, locations: [{ country: "Argentina" }], description: "<p>Agents</p>", published_on: "2026-12-01" }] });
+  assert.equal(w.id, "workable:azumo:AB1");
+  assert.equal(w.location, "Argentina | Remote");
+
+  const gob = fromGetOnBoard({ data: [
+    { id: "dev-1", links: { public_url: "https://gob" }, attributes: { title: "Dev", countries: ["Chile"], remote_modality: "fully_remote", published_at: 1764547200, company: { data: { attributes: { name: "Acme" } } } } },
+    { id: "dev-2", links: {}, attributes: { title: "Dev", countries: ["Chile"], remote_modality: "hybrid" } },
+  ] });
+  assert.equal(gob.length, 1, "keeps only fully remote or in-country roles");
+  assert.equal(gob[0].company, "Acme");
+  assert.equal(gob[0].postedAt, "2025-12-01T00:00:00.000Z");
+
+  const [h] = fromHimalayas({ jobs: [{ guid: "https://h/1", title: "Engineer", companyName: "Acme", locationRestrictions: [], pubDate: 0 }] });
+  assert.equal(h.location, "Worldwide");
+
+  const [r] = fromRemotive({ jobs: [{ id: 9, title: "Engineer", company_name: " Acme ", url: "https://r", candidate_required_location: "LATAM", publication_date: "2026-12-01T00:00:00" }] });
+  assert.equal(r.company, "Acme");
+  assert.equal(r.location, "LATAM");
 });
 
 test("htmlToText strips tags and keeps line breaks", () => {

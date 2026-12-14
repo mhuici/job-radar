@@ -8,7 +8,7 @@ I built it for my own job search and to share openings with friends. It is delib
 
 ```
 GitHub Actions (cron, weekdays)
-  └─ fetch    public ATS APIs (Greenhouse, Ashby, Lever) + Remote OK
+  └─ fetch    public ATS APIs (Greenhouse, Ashby, Lever, Workable) + Remote OK, Get on Board, Himalayas, Remotive
   └─ for each profile:
        ├─ memory      skip jobs already screened for this person      (Supabase)
        ├─ prefilter   deterministic rules: title, location, age, posted pay
@@ -38,7 +38,7 @@ Each assessment returns `suggest`, `review` or `discard`. **`review` is the esca
 5. Run the **daily** workflow manually with `dry_run` checked to see a digest in the logs.
 6. Uncomment the `schedule` block in [`.github/workflows/daily.yml`](.github/workflows/daily.yml) to run it every weekday.
 
-Sources are listed in [`config/sources.json`](config/sources.json); add a company by its Greenhouse, Ashby or Lever board token.
+Sources are listed in [`config/sources.json`](config/sources.json); add a company by its Greenhouse, Ashby, Lever or Workable board token, or a job board search by `query`. The Workable, Get on Board, Himalayas and Remotive sources, and several LATAM-hiring companies in that list, come from [Fabrizio9898/job-radar](https://github.com/Fabrizio9898/job-radar) (MIT).
 
 ## Local
 
